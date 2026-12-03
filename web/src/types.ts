@@ -30,6 +30,7 @@ export interface GameResult {
   from: Seat
   self_draw: boolean
   win_tile: Tile
+  win_groups?: Tile[][]
 }
 
 export type Phase = 'Discarding' | 'ClaimWindow' | 'Ended'
@@ -78,6 +79,8 @@ export interface RoomState {
   your_seat: Seat
   dealer: Seat
   seats: SeatInfo[]
+  round: number
+  last_winner?: Seat
   settings: Settings
   token?: string // lets this player reconnect (rejoin_room); keep it secret
 }

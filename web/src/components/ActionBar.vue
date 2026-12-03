@@ -6,6 +6,7 @@ import type { Action, Tile as T } from '../types'
 const props = defineProps<{
   actions: Action[]
   hand: T[]
+  lastDiscard?: T
 }>()
 defineEmits<{ act: [a: Action] }>()
 
@@ -16,6 +17,12 @@ const buttons = computed(() => props.actions.filter((a) => a.type !== 'discard')
 
 function kindOf(id: number): number | undefined {
   return props.hand.find((t) => t.id === id)?.kind
+}
+
+function chiTiles(action: Action): T[] {
+  return [props.hand.find((t) => t.id === action.tile_id), props.hand.find((t) => t.id === action.tile_id2), props.lastDiscard]
+    .filter((tile): tile is T => tile !== undefined)
+    .sort((a, b) => a.kind - b.kind)
 }
 </script>
 
@@ -31,8 +38,7 @@ function kindOf(id: number): number | undefined {
     >
       {{ LABELS[a.type] }}
       <span v-if="a.type === 'chi'" class="tiles">
-        <Tile :kind="kindOf(a.tile_id)" size="xs" />
-        <Tile :kind="kindOf(a.tile_id2)" size="xs" />
+        <Tile v-for="tile in chiTiles(a)" :key="tile.id" :kind="tile.kind" :highlight="tile.id === lastDiscard?.id" size="xs" />
       </span>
       <span v-else-if="a.type === 'kong' && kindOf(a.tile_id) !== undefined" class="tiles">
         <Tile :kind="kindOf(a.tile_id)" size="xs" />

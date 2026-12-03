@@ -8,6 +8,7 @@ withDefaults(
     wind: string
     isDealer: boolean
     active: boolean // the game is waiting on this seat
+    seconds?: number
     isBot: boolean
     away: boolean // the player's connection dropped; a bot plays for now
     melds: Meld[]
@@ -21,10 +22,11 @@ withDefaults(
 </script>
 
 <template>
-  <div class="seat" :class="{ active, compact }">
+  <div class="seat" :class="{ active, compact, timed: seconds !== undefined }">
     <div class="label">
       <span class="wind" :class="{ dealer: isDealer }">{{ wind }}</span>
       <span class="name">{{ name }}</span>
+      <span v-if="seconds !== undefined" class="seat-clock" :class="{ urgent: seconds <= 5 }">{{ seconds }} dtk</span>
       <span v-if="isBot" class="tag">bot</span>
       <span v-if="away" class="tag away" title="Koneksi pemain terputus; bot bermain untuknya sementara">terputus</span>
       <span v-if="compact && handCount !== undefined" class="count" :title="`${handCount} tile di tangan`">
@@ -69,12 +71,23 @@ withDefaults(
   transition: border-color 0.2s, background 0.2s;
 }
 .seat.active {
-  border-color: #ffcf3f;
+  border-color: #e9c768;
   background: rgba(255, 207, 63, 0.08);
+  box-shadow: inset 0 0 12px rgba(255, 207, 63, 0.08);
 }
 .seat.compact { gap: 4px; padding: 4px; }
 .label { display: flex; align-items: center; gap: 6px; max-width: 100%; color: #f3efe2; font-weight: 600; }
 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-clock {
+  flex: none;
+  border-radius: 999px;
+  padding: 1px 6px;
+  background: #f2d383;
+  color: #2f260f;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.seat-clock.urgent { background: #ffd7cf; color: #821e17; }
 .compact .label { gap: 4px; font-size: 13px; flex-wrap: wrap; justify-content: center; }
 .wind {
   flex: none;

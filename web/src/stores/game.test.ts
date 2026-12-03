@@ -56,6 +56,7 @@ function roomState(over: Partial<RoomState> = {}): RoomState {
     host: 0,
     your_seat: 0,
     dealer: 0,
+    round: 0,
     seats: [0, 1, 2, 3].map((s) => ({ seat: s, kind: s === 0 ? 'human' : 'empty', name: s === 0 ? 'Ani' : '', connected: s === 0, wins: 0 })),
     settings: SETTINGS,
     token: 'secret-token',

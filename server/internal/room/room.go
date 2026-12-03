@@ -79,15 +79,17 @@ type Room struct {
 	log   *slog.Logger
 
 	// Everything below is touched only by the room goroutine.
-	seats     [engine.NumSeats]seat
-	host      engine.Seat
-	dealer    engine.Seat
-	game      *engine.Game
-	wins      [engine.NumSeats]int
-	rng       *mrand.Rand
-	settings  Settings
-	epoch     int                   // bumped whenever the game moves on; stale timers check it
-	botQueued [engine.NumSeats]bool // a bot move is already scheduled for this epoch
+	seats      [engine.NumSeats]seat
+	host       engine.Seat
+	dealer     engine.Seat
+	game       *engine.Game
+	wins       [engine.NumSeats]int
+	round      int
+	lastWinner *engine.Seat
+	rng        *mrand.Rand
+	settings   Settings
+	epoch      int                   // bumped whenever the game moves on; stale timers check it
+	botQueued  [engine.NumSeats]bool // a bot move is already scheduled for this epoch
 	// Turn / claim clock (spec 4.6), armed once per epoch.
 	timerEpoch int
 	deadline   time.Time // zero when the current step has no time limit
@@ -495,6 +497,7 @@ func (r *Room) scaled(d time.Duration) time.Duration {
 }
 
 func (r *Room) startRound(dealer engine.Seat) {
+	r.round++
 	r.dealer = dealer
 	r.game = engine.NewGame(r.rng.Int63(), dealer)
 	r.log.Info("round started", "dealer", dealer, "humans", r.connectedHumans())
@@ -533,9 +536,11 @@ func (r *Room) afterApply(events []engine.Event) {
 	if roundEnded {
 		if res, ok := r.game.Result(); ok {
 			if res.Draw {
+				r.lastWinner = nil
 				r.log.Info("round ended", "draw", true)
 			} else {
 				r.wins[res.Winner]++
+				r.lastWinner = &res.Winner
 				r.log.Info("round ended", "winner", res.Winner, "self_draw", res.SelfDraw)
 			}
 		}
@@ -720,7 +725,10 @@ func (r *Room) status() string {
 }
 
 func (r *Room) broadcastRoom() {
-	st := RoomState{Room: r.name, Status: r.status(), Host: r.host, Dealer: r.dealer, Settings: r.settings}
+	st := RoomState{
+		Room: r.name, Status: r.status(), Host: r.host, Dealer: r.dealer, Settings: r.settings,
+		Round: r.round, LastWinner: r.lastWinner,
+	}
 	for s := range r.seats {
 		x := &r.seats[s]
 		st.Seats[s] = SeatInfo{Seat: engine.Seat(s), Kind: seatKindNames[x.kind], Name: x.name, Connected: x.connected(), Wins: r.wins[s]}

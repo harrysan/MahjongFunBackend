@@ -10,6 +10,7 @@ import Hand from '../components/Hand.vue'
 import DiscardPile from '../components/DiscardPile.vue'
 import ActionBar from '../components/ActionBar.vue'
 import DiceRoll from '../components/DiceRoll.vue'
+import SessionStandings from '../components/SessionStandings.vue'
 import Tile from '../components/Tile.vue'
 
 const game = useGameStore()
@@ -54,11 +55,13 @@ const pos = computed(() => {
 
 function seatProps(s: number) {
   const v = view.value!
+  const active = v.phase !== 'Ended' && (v.pending ?? []).includes(s)
   return {
     name: game.seatName(s),
     wind: seatWind(s, v.dealer),
     isDealer: s === v.dealer,
-    active: v.phase !== 'Ended' && (v.pending ?? []).includes(s),
+    active,
+    seconds: active ? secondsLeft.value : undefined,
     isBot: room.value?.seats[s]?.kind === 'bot',
     away: room.value?.seats[s]?.kind === 'human' && !room.value.seats[s].connected,
     melds: v.melds[s] ?? [],
@@ -91,10 +94,9 @@ let ticker: number | undefined
 onMounted(() => (ticker = window.setInterval(() => (now.value = Date.now()), 200)))
 onUnmounted(() => clearInterval(ticker))
 
-const clock = computed(() => {
-  if (deadline.value === null || timeLimit.value <= 0) return null
-  const left = Math.max(0, deadline.value - now.value)
-  return { seconds: Math.ceil(left / 1000), fraction: left / timeLimit.value, mine: legal.value.length > 0 }
+const secondsLeft = computed(() => {
+  if (deadline.value === null || timeLimit.value <= 0) return undefined
+  return Math.max(0, Math.ceil((deadline.value - now.value) / 1000))
 })
 
 // Tell the player the game is waiting for them: a sound, and the tab title
@@ -117,10 +119,6 @@ const sidebarCollapsed = ref(false)
 function togglePanel(next: 'log' | 'leaderboard') {
   panel.value = panel.value === next ? null : next
 }
-
-const standings = computed(() => (room.value?.seats ?? [])
-  .filter((seat) => seat.kind !== 'empty')
-  .sort((a, b) => b.wins - a.wins || a.seat - b.seat))
 
 const logBox = ref<HTMLElement | null>(null)
 watch(
@@ -182,12 +180,7 @@ watch(
           <div v-for="(line, i) in log" :key="i">{{ line }}</div>
         </div>
         <section v-show="!sidebarCollapsed && panel === 'leaderboard'" id="table-leaderboard" class="side-panel" aria-label="Klasemen sesi">
-          <ul class="standings">
-            <li v-for="seat in standings" :key="seat.seat">
-              <span>{{ game.seatName(seat.seat) }}</span>
-              <strong>{{ seat.wins }} menang</strong>
-            </li>
-          </ul>
+          <SessionStandings v-if="room" :room="room" />
         </section>
       </aside>
 
@@ -201,10 +194,6 @@ watch(
           <DiscardPile class="d-left" :tiles="view.discards[pos.left]" :last-id="view.last_discard?.id" />
           <div class="info">
             <div class="hint">{{ hint }}</div>
-            <div v-if="clock" class="clock" :class="{ urgent: clock.mine && clock.seconds <= 5 }">
-              <div class="clock-bar"><span :style="{ width: clock.fraction * 100 + '%' }" /></div>
-              <span class="clock-text">{{ clock.seconds }} dtk</span>
-            </div>
             <div v-if="view.phase === 'ClaimWindow' && view.last_discard" class="claim-tile">
               <Tile :kind="view.last_discard.kind" highlight :size="compact ? 'sm' : 'md'" />
             </div>
@@ -214,7 +203,7 @@ watch(
         </div>
 
         <Seat class="bottom mine" v-bind="seatProps(pos.bottom)">
-          <ActionBar class="actions" :actions="legal" :hand="view.hand" @act="game.act" />
+          <ActionBar class="actions" :actions="legal" :hand="view.hand" :last-discard="view.last_discard" @act="game.act" />
           <div class="hand-row">
             <Hand
               :hand="view.hand"
@@ -247,7 +236,18 @@ watch(
         <div class="dialog" :class="{ won: !result.draw && result.winner === mySeat }">
           <h2>{{ result.draw ? 'Seri' : result.winner === mySeat ? 'Kamu menang!' : 'Ronde selesai' }}</h2>
           <p>{{ game.resultText(result) }}</p>
-          <Tile v-if="!result.draw" :kind="result.win_tile.kind" highlight />
+          <div v-if="!result.draw && result.win_groups?.length" class="winning-hand" aria-label="Tangan pemenang" role="group">
+            <div v-for="(group, i) in result.win_groups" :key="i" class="winning-group">
+              <span>{{ i === 4 ? 'Pasangan' : `Set ${i + 1}` }}</span>
+              <div class="winning-tiles">
+                <Tile v-for="tile in group" :key="tile.id" :kind="tile.kind" :highlight="tile.id === result.win_tile.id" size="sm" />
+              </div>
+            </div>
+          </div>
+          <Tile v-else-if="!result.draw" :kind="result.win_tile.kind" highlight />
+          <section v-if="room" class="result-standings" aria-label="Klasemen sesi">
+            <SessionStandings :room="room" />
+          </section>
           <div class="dialog-actions">
             <button v-if="isHost" type="button" class="primary" @click="game.nextRound()">Ronde berikutnya</button>
             <span v-else>Menunggu host…</span>
@@ -347,12 +347,6 @@ watch(
 .d-bottom { grid-area: dbottom; justify-content: center; }
 .info { grid-area: info; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .hint { color: #fff8e0; font-weight: 600; min-height: 2.6em; }
-.clock { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 220px; color: #fff8e0; font-size: 13px; }
-.clock-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
-.clock-bar span { display: block; height: 100%; background: #ffcf3f; transition: width 0.2s linear; }
-.clock.urgent { color: #ffb4a8; font-weight: 700; }
-.clock.urgent .clock-bar span { background: #e5483d; }
-.clock-text { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
 .claim-tile { animation: bob 1s ease-in-out infinite; }
 @keyframes bob {
   50% { transform: translateY(-4px); }
@@ -400,10 +394,6 @@ watch(
   overflow-wrap: anywhere;
 }
 .log p { margin: 0; }
-.standings { list-style: none; margin: 0; padding: 0; }
-.standings li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
-.standings li + li { border-top: 1px solid #638874; }
-.standings strong { flex: none; }
 
 @media (max-width: 1000px), (max-height: 500px) and (orientation: landscape) {
   .table-body { flex-direction: column; gap: 4px; }
@@ -457,7 +447,7 @@ watch(
   align-items: center;
   gap: 12px;
   width: 100%;
-  max-width: 380px;
+  max-width: 620px;
   max-height: 100%;
   overflow-y: auto;
   padding: 24px;
@@ -469,6 +459,20 @@ watch(
 .dialog.won { box-shadow: 0 0 0 4px #ffcf3f, 0 0 40px rgba(255, 207, 63, 0.6); }
 .dialog h2 { margin: 0; }
 .dialog p { margin: 0; }
+.winning-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.winning-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px 8px;
+  border-radius: 8px;
+  background: #f2ebd8;
+  font-size: 12px;
+  color: #54452c;
+}
+.winning-tiles { display: flex; gap: 2px; }
+.result-standings { width: 100%; max-width: 340px; font-size: 14px; }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin-top: 4px; }
 .dialog-enter-active { transition: opacity 0.25s; }
 .dialog-enter-active .dialog { animation: dialog-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
@@ -517,7 +521,9 @@ watch(
 .compact .seat:not(.mine) { align-self: start; }
 /* The action buttons float over the table, so the hand keeps its room. */
 .compact .mine { position: relative; padding-top: 0; }
-.compact .mine :deep(.label) { display: none; }
+.compact .mine:not(.timed) :deep(.label) { display: none; }
+.compact .mine.timed :deep(.label) { flex-wrap: nowrap; }
+.compact:not(.portrait) .mine.timed :deep(.wind) { display: none; }
 .compact .actions { position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 4px; z-index: 6; }
 
 /* Landscape phone: opponents left and right, the top one above the discards. */

@@ -37,13 +37,15 @@ type SeatInfo struct {
 }
 
 type RoomState struct {
-	Room     string                    `json:"room"`
-	Status   string                    `json:"status"` // "waiting", "playing" or "ended"
-	Host     engine.Seat               `json:"host"`
-	YourSeat engine.Seat               `json:"your_seat"`
-	Dealer   engine.Seat               `json:"dealer"`
-	Seats    [engine.NumSeats]SeatInfo `json:"seats"`
-	Settings Settings                  `json:"settings"`
+	Room       string                    `json:"room"`
+	Status     string                    `json:"status"` // "waiting", "playing" or "ended"
+	Host       engine.Seat               `json:"host"`
+	YourSeat   engine.Seat               `json:"your_seat"`
+	Dealer     engine.Seat               `json:"dealer"`
+	Seats      [engine.NumSeats]SeatInfo `json:"seats"`
+	Settings   Settings                  `json:"settings"`
+	Round      int                       `json:"round"`
+	LastWinner *engine.Seat              `json:"last_winner,omitempty"`
 	// Token lets this player reconnect to their seat (rejoin_room). Keep it secret.
 	Token string `json:"token,omitempty"`
 }

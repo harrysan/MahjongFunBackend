@@ -114,6 +114,10 @@ func TestHuSelfDraw(t *testing.T) {
 	if g.LegalActions(0) != nil {
 		t.Error("no legal actions after the game ended")
 	}
+	view := g.ViewFor(1)
+	if view.Result == nil || len(view.Result.WinGroups) != 5 || len(view.Result.WinGroups[4]) != 2 {
+		t.Fatalf("opponent's final snapshot lacks the winning groups: %+v", view.Result)
+	}
 }
 
 func TestHuRejectedWhenNotComplete(t *testing.T) {
@@ -302,6 +306,21 @@ func TestSimulation(t *testing.T) {
 		p := &g.players[res.Winner]
 		if !IsWinning(CountsOf(p.hand), len(p.melds)) {
 			t.Fatalf("seed %d: winner %d does not hold a complete hand", seed, res.Winner)
+		}
+		if len(res.WinGroups) != 5 || len(res.WinGroups[4]) != 2 {
+			t.Fatalf("seed %d: invalid winning groups: %v", seed, res.WinGroups)
+		}
+		seen := make(map[uint8]bool)
+		for _, group := range res.WinGroups {
+			for _, tile := range group {
+				if seen[tile.ID] {
+					t.Fatalf("seed %d: duplicate tile in winning groups: %v", seed, tile)
+				}
+				seen[tile.ID] = true
+			}
+		}
+		if !seen[res.WinTile.ID] {
+			t.Fatalf("seed %d: winning tile missing from winning groups", seed)
 		}
 	}
 	t.Logf("1000 games: %d draws, %d self-draw wins, %d wins on a discard; melds chi=%d pung=%d kong=%d concealed=%d",

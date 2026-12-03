@@ -42,6 +42,7 @@ test('solo: play a full round, then start the next one', async ({ page }) => {
   await page.getByRole('button', { name: 'Main Solo (vs 3 Bot)' }).click()
   await expect(page.getByText('Sisa wall')).toBeVisible()
   await expect(page.locator('.seat .tag', { hasText: 'bot' })).toHaveCount(3)
+  await expect(page.locator('.seat.mine.active .seat-clock')).toHaveText(/\d+ dtk/)
   const log = page.getByRole('button', { name: 'Riwayat', exact: true })
   await expect(log).toHaveAttribute('aria-expanded', 'true')
   await page.getByRole('button', { name: 'Lipat panel kiri' }).click()
@@ -62,10 +63,19 @@ test('solo: play a full round, then start the next one', async ({ page }) => {
   await playRound(page)
   await expectRoundResult(page)
   const draw = (await resultDialog(page).getByRole('heading').textContent()) === 'Seri'
+  const resultStandings = resultDialog(page).getByRole('region', { name: 'Klasemen sesi' })
+  await expect(resultStandings).toContainText('Ronde 1')
+  if (!draw) {
+    const winningHand = resultDialog(page).getByRole('group', { name: 'Tangan pemenang' })
+    await expect(winningHand.locator('.winning-group')).toHaveCount(5)
+    await expect(winningHand.locator('.tile.highlight')).toHaveCount(1)
+    await expect(resultStandings.getByText('Hu terakhir')).toHaveCount(1)
+  }
 
   await page.getByRole('button', { name: 'Ronde berikutnya' }).click()
   await expect(resultDialog(page)).toBeHidden()
   await leaderboard.click()
+  await expect(standings).toContainText('Ronde 2')
   await expect(standings.getByText('1 menang')).toHaveCount(draw ? 0 : 1)
   await expect(standings.getByText('0 menang')).toHaveCount(draw ? 4 : 3)
   await log.click()

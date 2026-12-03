@@ -187,8 +187,8 @@ web/
 ```
 
 Alur data: klien hanya mengirim aksi (`discard`, `claim`, ...). Server memvalidasi lewat engine
-dan mengirim balik `game_state` per pemain. Klien tidak pernah menerima isi tangan pemain lain
-dan tidak menghitung aturan sendiri. Detail pesan ada di SPEC.md bagian 7.
+dan mengirim balik `game_state` per pemain. Selama permainan, klien hanya menerima isi tangannya sendiri.
+Setelah hu, server mengirim empat set dan pasangan pemenang untuk layar hasil. Detail pesan ada di SPEC.md bagian 7.
 
 ## Catatan untuk Roo Code / AI coding
 

@@ -195,7 +195,7 @@ Semua pesan: `{"type": "...", "data": {...}}`.
 
 | type | Keterangan |
 |---|---|
-| `room_state` | Daftar kursi (termasuk `connected` dan jumlah kemenangan sesi `wins`), siapa host, status, pengaturan room, dan `token` milik penerima |
+| `room_state` | Daftar kursi (termasuk `connected` dan jumlah kemenangan sesi `wins`), host, status, pengaturan room, nomor `round`, pemenang ronde terakhir `last_winner` jika ada, dan `token` milik penerima |
 | `game_state` | Snapshot lengkap untuk pemain ini (`PlayerView`) + `time_left_ms`, `time_limit_ms` |
 | `event` | Kejadian: `drew`, `discarded`, `claimed`, `bonus`, `turn`, `game_end`, `dice_rolled` (`{dice: [a,b], new_dealer}`) |
 | `claim_window` | Aksi yang boleh dilakukan pemain + sisa waktu |
@@ -228,7 +228,7 @@ Contoh `game_state` (disederhanakan):
 }
 ```
 
-Klien tidak pernah menerima isi tangan pemain lain.
+Selama permainan berjalan, klien hanya menerima isi tangannya sendiri. Setelah hu, `result.win_groups` menampilkan empat set dan pasangan pemenang kepada semua pemain.
 
 ## 8. Bot
 
@@ -246,6 +246,8 @@ Halaman:
 - **Ruang tunggu:** kode room, daftar kursi, host menambah/menghapus bot dan mengubah pengaturan, lalu mulai.
 - **Table:** 4 kursi (diri sendiri di bawah), tangan, tile buangan per pemain, set terbuka, bonus tile, sisa wall, tombol aksi (Chi/Pung/Kong/Hu/Pass), penghitung waktu.
 - Panel kiri meja menampilkan riwayat yang bisa dilipat atau klasemen sesi yang diurutkan berdasarkan jumlah kemenangan.
+- Timer berada di kursi aktif. Pilihan Chi menampilkan ketiga tile dengan penanda pada tile buangan.
+- Hasil ronde menampilkan asal hu, kelompok tile pemenang dengan penanda tile hu, dan klasemen sesi. Klasemen menampilkan nomor ronde dan menandai pemenang ronde terakhir jika ada.
 
 Tile dirender dengan gambar PNG di `web/src/assets/tiles` (pemetaan nama file ada di `web/src/tiles.ts`).
 

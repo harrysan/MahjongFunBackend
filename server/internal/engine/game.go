@@ -71,11 +71,12 @@ func (e Event) ForSeat(viewer Seat) Event {
 
 // Result describes how a round ended.
 type Result struct {
-	Draw     bool `json:"draw"` // wall exhausted, nobody won
-	Winner   Seat `json:"winner"`
-	From     Seat `json:"from"` // who discarded the winning tile (when SelfDraw is false)
-	SelfDraw bool `json:"self_draw"`
-	WinTile  Tile `json:"win_tile"`
+	Draw      bool     `json:"draw"` // wall exhausted, nobody won
+	Winner    Seat     `json:"winner"`
+	From      Seat     `json:"from"` // who discarded the winning tile (when SelfDraw is false)
+	SelfDraw  bool     `json:"self_draw"`
+	WinTile   Tile     `json:"win_tile"`
+	WinGroups [][]Tile `json:"win_groups,omitempty"`
 }
 
 type MeldType uint8
@@ -147,7 +148,14 @@ func (g *Game) Result() (r Result, ok bool) {
 	if g.result == nil {
 		return Result{}, false
 	}
-	return *g.result, true
+	r = *g.result
+	if r.WinGroups != nil {
+		r.WinGroups = make([][]Tile, len(g.result.WinGroups))
+		for i, group := range g.result.WinGroups {
+			r.WinGroups[i] = cloneTiles(group)
+		}
+	}
+	return r, true
 }
 
 // Apply performs an action for seat. On error the state is unchanged.
@@ -272,7 +280,7 @@ func (g *Game) applyHuSelf(seat Seat) ([]Event, error) {
 		return nil, ErrIllegalAction
 	}
 	g.phase = PhaseEnded
-	g.result = &Result{Winner: seat, From: seat, SelfDraw: true, WinTile: g.drawn}
+	g.result = &Result{Winner: seat, From: seat, SelfDraw: true, WinTile: g.drawn, WinGroups: winningGroups(p)}
 	return []Event{{Type: EventGameEnd, Seat: seat}}, nil
 }
 
@@ -364,7 +372,7 @@ type PlayerView struct {
 	Result        *Result          `json:"result,omitempty"`
 }
 
-// ViewFor builds the snapshot for seat. Other players' hands are never included.
+// ViewFor builds the snapshot for seat. Only the winning hand is revealed at round end.
 func (g *Game) ViewFor(seat Seat) PlayerView {
 	v := PlayerView{
 		Phase:         g.phase,
@@ -402,8 +410,7 @@ func (g *Game) ViewFor(seat Seat) PlayerView {
 		v.LastDiscard = &t
 		v.LastDiscarder = g.claim.discarder
 	}
-	if g.result != nil {
-		r := *g.result
+	if r, ok := g.Result(); ok {
 		v.Result = &r
 	}
 	return v

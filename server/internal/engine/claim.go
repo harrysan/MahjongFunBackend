@@ -232,7 +232,7 @@ func (g *Game) executeClaim(seat Seat, a Action, w *claimWindow) []Event {
 	case ActionHu:
 		p.hand = append(p.hand, tile)
 		g.phase = PhaseEnded
-		g.result = &Result{Winner: seat, From: w.discarder, WinTile: tile}
+		g.result = &Result{Winner: seat, From: w.discarder, WinTile: tile, WinGroups: winningGroups(p)}
 		events = append(events, Event{Type: EventGameEnd, Seat: seat})
 
 	case ActionPung:
