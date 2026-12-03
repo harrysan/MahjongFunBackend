@@ -57,6 +57,35 @@ test('the sound setting is remembered', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Nyalakan suara' })).toBeVisible()
 })
 
+test('the quick guide opens on demand and can be dismissed', async ({ page }) => {
+  await soloOnMyTurn(page)
+  const toggle = page.getByRole('button', { name: 'Panduan', exact: true })
+  const guide = page.locator('#table-guide')
+  await expect(guide).toBeHidden()
+  await toggle.click()
+  await expect(guide).toBeVisible()
+  await expect(guide).toContainText('Prioritas klaim')
+  await page.keyboard.press('Escape')
+  await expect(guide).toBeHidden()
+  await toggle.click()
+  await page.getByText('Sisa wall').click()
+  await expect(guide).toBeHidden()
+})
+
+test('tile reference lists all 42 kinds in order', async ({ page }) => {
+  await soloOnMyTurn(page)
+  const catalog = page.locator('#table-tiles')
+  await expect(catalog).toBeHidden()
+  await page.getByRole('button', { name: 'Daftar Tile', exact: true }).click()
+  await expect(catalog).toBeVisible()
+  await expect(catalog.getByRole('listitem')).toHaveCount(42)
+  const characters = catalog.getByRole('heading', { name: /Karakter/ }).locator('..')
+  await expect(characters.getByRole('listitem')).toHaveText(['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+  await expect(characters.getByRole('img', { name: '1 Karakter' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(catalog).toBeHidden()
+})
+
 test('installable: manifest and service worker', async ({ page }) => {
   await page.goto('/')
   const href = await page.locator('link[rel=manifest]').getAttribute('href')

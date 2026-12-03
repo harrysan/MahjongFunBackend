@@ -11,6 +11,7 @@ import DiscardPile from '../components/DiscardPile.vue'
 import ActionBar from '../components/ActionBar.vue'
 import DiceRoll from '../components/DiceRoll.vue'
 import SessionStandings from '../components/SessionStandings.vue'
+import TileReference from '../components/TileReference.vue'
 import Tile from '../components/Tile.vue'
 
 const game = useGameStore()
@@ -136,6 +137,8 @@ watch(
       <button type="button" class="link" @click="exit">← Keluar</button>
       <span v-if="!isSolo && room" class="room-code">Room <b>{{ room.room }}</b></span>
       <span class="wall">Sisa wall: <b>{{ view.wall_remaining }}</b></span>
+      <button type="button" class="guide-button" popovertarget="table-guide">Panduan</button>
+      <button type="button" class="guide-button" popovertarget="table-tiles">Daftar Tile</button>
       <button
         type="button"
         class="icon"
@@ -146,6 +149,29 @@ watch(
         {{ muted ? '🔇' : '🔊' }}
       </button>
     </header>
+
+    <section id="table-guide" class="table-guide" popover="auto" aria-labelledby="table-guide-title">
+      <div class="guide-header">
+        <h2 id="table-guide-title">Panduan cepat</h2>
+        <button type="button" class="link" popovertarget="table-guide" popovertargetaction="hide" aria-label="Tutup panduan">✕</button>
+      </div>
+      <dl>
+        <dt>Hu</dt><dd>Menang dengan empat set dan satu pasangan, dari tile yang diambil sendiri atau dari buangan.</dd>
+        <dt>Chi</dt><dd>Tiga angka berurutan satu jenis. Klaim hanya dari pemain tepat sebelum giliranmu.</dd>
+        <dt>Pung</dt><dd>Tiga tile sama. Klaim jika kamu punya dua tile yang sama dengan buangan.</dd>
+        <dt>Kong</dt><dd>Empat tile sama. Hitung sebagai satu set, lalu ambil tile pengganti dari belakang wall.</dd>
+        <dt>Pass</dt><dd>Lewati kesempatan klaim.</dd>
+      </dl>
+      <p><strong>Prioritas klaim:</strong> Hu › Pung/Kong › Chi.</p>
+      <p>Bunga dan musim langsung dibuka dan diganti dari belakang wall.</p>
+    </section>
+    <section id="table-tiles" class="table-guide tile-catalog" popover="auto" aria-labelledby="table-tiles-title">
+      <div class="guide-header">
+        <h2 id="table-tiles-title">Daftar Tile Mahjong</h2>
+        <button type="button" class="link" popovertarget="table-tiles" popovertargetaction="hide" aria-label="Tutup daftar tile">✕</button>
+      </div>
+      <TileReference />
+    </section>
 
     <p v-if="portrait && !rotateHintSeen" class="rotate-hint">
       <span>Putar HP ke posisi mendatar agar tile lebih besar.</span>
@@ -278,6 +304,37 @@ watch(
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #e8f1ea; }
 .bar .wall { margin-left: auto; }
 .link { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 4px 0; }
+.guide-button {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid #638874;
+  border-radius: 6px;
+  background: #204a3a;
+  color: #f1f7f3;
+  font: inherit;
+  cursor: pointer;
+}
+.table-guide {
+  inset: max(48px, calc(env(safe-area-inset-top) + 38px)) max(12px, env(safe-area-inset-right)) auto auto;
+  width: min(350px, calc(100vw - 24px));
+  max-height: calc(100dvh - 60px);
+  margin: 0;
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid #638874;
+  border-radius: 12px;
+  background: #17392d;
+  color: #f1f7f3;
+  box-shadow: 0 6px 20px #0006;
+  font-size: 14px;
+}
+.tile-catalog { width: min(560px, calc(100vw - 24px)); }
+.guide-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.guide-header h2 { margin: 0; font-size: 16px; }
+.table-guide dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 10px 0; }
+.table-guide dt { font-weight: 700; color: #ffdf89; }
+.table-guide dd { margin: 0; }
+.table-guide p { margin: 8px 0 0; }
 .icon {
   flex: none;
   width: 36px;
@@ -512,7 +569,9 @@ watch(
   gap: 4px;
   overflow: hidden;
 }
-.compact .bar { font-size: 13px; }
+.compact .bar { font-size: 13px; gap: 6px; flex-wrap: wrap; }
+.compact .room-code { letter-spacing: 0; }
+.compact .guide-button { padding-inline: 5px; }
 .compact .icon { width: 30px; height: 30px; font-size: 15px; }
 .compact .board { min-height: 0; gap: 4px; align-items: stretch; }
 .compact .center { min-height: 0; gap: 4px; padding: 6px; overflow: hidden; }
