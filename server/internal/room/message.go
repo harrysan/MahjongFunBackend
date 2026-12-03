@@ -33,6 +33,7 @@ type SeatInfo struct {
 	Name string      `json:"name"`
 	// Connected is false for a human whose connection dropped; a bot plays for them.
 	Connected bool `json:"connected"`
+	Wins      int  `json:"wins"` // rounds won by this seat during the room's lifetime
 }
 
 type RoomState struct {

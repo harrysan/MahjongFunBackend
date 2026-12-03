@@ -68,6 +68,7 @@ export interface SeatInfo {
   kind: 'empty' | 'human' | 'bot'
   name: string
   connected: boolean // false: a human whose connection dropped; a bot plays for them
+  wins: number
 }
 
 export interface RoomState {

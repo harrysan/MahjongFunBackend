@@ -84,6 +84,7 @@ test.describe('phone, portrait', () => {
     await expect(page.getByText('Ketuk lagi untuk membuang')).toBeVisible()
     await expect(page.locator('.hand button.tile')).toHaveCount(14)
     await drawn.tap()
+    await page.getByRole('button', { name: 'Riwayat', exact: true }).click()
     await expect(page.getByText('Kamu membuang')).toBeVisible()
   })
 })

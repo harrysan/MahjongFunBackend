@@ -136,6 +136,7 @@ func TestSoloRounds(t *testing.T) {
 
 	player := bot.New(7)
 	const rounds = 5
+	var wins [engine.NumSeats]int
 	deadline := time.After(30 * time.Second)
 	for round := 0; round < rounds; {
 		select {
@@ -168,6 +169,15 @@ func TestSoloRounds(t *testing.T) {
 				if ev.Type == string(engine.EventGameEnd) {
 					if ev.Result == nil {
 						t.Fatal("game_end without result")
+					}
+					if !ev.Result.Draw {
+						wins[ev.Result.Winner]++
+					}
+					st := c.roomStateWith(t, func(st RoomState) bool { return st.Status == "ended" })
+					for s, seat := range st.Seats {
+						if seat.Wins != wins[s] {
+							t.Errorf("round %d, seat %d: got %d wins, want %d", round+1, s, seat.Wins, wins[s])
+						}
 					}
 					round++
 					if round < rounds {

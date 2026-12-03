@@ -109,6 +109,7 @@ Bonus tile tidak dihitung.
 - Tangan spesial (tujuh pasang, 13 yatim, dan sebagainya) **tidak** didukung.
 - Tidak ada syarat minimal poin/fan. Tangan lengkap = boleh hu.
 - Tidak ada skor. Pemenang ditampilkan, lalu bisa mulai ronde baru.
+- Klasemen sesi menghitung kemenangan per kursi (manusia maupun bot). Seri tidak menambah kemenangan. Hitungan disimpan di memori room, tetap ada saat ronde berganti atau pemain menyambung kembali, dan hilang ketika room ditutup.
 
 ### 4.6 Timer
 
@@ -194,7 +195,7 @@ Semua pesan: `{"type": "...", "data": {...}}`.
 
 | type | Keterangan |
 |---|---|
-| `room_state` | Daftar kursi (termasuk `connected`), siapa host, status, pengaturan room, dan `token` milik penerima |
+| `room_state` | Daftar kursi (termasuk `connected` dan jumlah kemenangan sesi `wins`), siapa host, status, pengaturan room, dan `token` milik penerima |
 | `game_state` | Snapshot lengkap untuk pemain ini (`PlayerView`) + `time_left_ms`, `time_limit_ms` |
 | `event` | Kejadian: `drew`, `discarded`, `claimed`, `bonus`, `turn`, `game_end`, `dice_rolled` (`{dice: [a,b], new_dealer}`) |
 | `claim_window` | Aksi yang boleh dilakukan pemain + sisa waktu |
@@ -244,6 +245,7 @@ Halaman:
 - **Lobby:** nama, main solo, buat room, gabung dengan kode atau tautan undangan (`?room=KODE`).
 - **Ruang tunggu:** kode room, daftar kursi, host menambah/menghapus bot dan mengubah pengaturan, lalu mulai.
 - **Table:** 4 kursi (diri sendiri di bawah), tangan, tile buangan per pemain, set terbuka, bonus tile, sisa wall, tombol aksi (Chi/Pung/Kong/Hu/Pass), penghitung waktu.
+- Panel kiri meja menampilkan riwayat yang bisa dilipat atau klasemen sesi yang diurutkan berdasarkan jumlah kemenangan.
 
 Tile dirender dengan gambar PNG di `web/src/assets/tiles` (pemetaan nama file ada di `web/src/tiles.ts`).
 

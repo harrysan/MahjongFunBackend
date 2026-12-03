@@ -83,6 +83,7 @@ type Room struct {
 	host      engine.Seat
 	dealer    engine.Seat
 	game      *engine.Game
+	wins      [engine.NumSeats]int
 	rng       *mrand.Rand
 	settings  Settings
 	epoch     int                   // bumped whenever the game moves on; stale timers check it
@@ -524,14 +525,17 @@ func (r *Room) afterApply(events []engine.Event) {
 		}
 	}
 	claimOpened := false
+	roundEnded := false
 	for _, e := range events {
 		claimOpened = claimOpened || e.Type == engine.EventClaimWindow
+		roundEnded = roundEnded || e.Type == engine.EventGameEnd
 	}
-	if r.game.Ended() {
+	if roundEnded {
 		if res, ok := r.game.Result(); ok {
 			if res.Draw {
 				r.log.Info("round ended", "draw", true)
 			} else {
+				r.wins[res.Winner]++
 				r.log.Info("round ended", "winner", res.Winner, "self_draw", res.SelfDraw)
 			}
 		}
@@ -719,7 +723,7 @@ func (r *Room) broadcastRoom() {
 	st := RoomState{Room: r.name, Status: r.status(), Host: r.host, Dealer: r.dealer, Settings: r.settings}
 	for s := range r.seats {
 		x := &r.seats[s]
-		st.Seats[s] = SeatInfo{Seat: engine.Seat(s), Kind: seatKindNames[x.kind], Name: x.name, Connected: x.connected()}
+		st.Seats[s] = SeatInfo{Seat: engine.Seat(s), Kind: seatKindNames[x.kind], Name: x.name, Connected: x.connected(), Wins: r.wins[s]}
 	}
 	for s := range r.seats {
 		if c := r.seats[s].client; c != nil {

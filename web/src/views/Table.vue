@@ -111,9 +111,20 @@ watch(
 )
 onUnmounted(() => (document.title = BASE_TITLE))
 
+const overlayPanels = useMedia('(max-width: 1000px), (max-height: 500px) and (orientation: landscape)')
+const panel = ref<'log' | 'leaderboard' | null>(overlayPanels.value ? null : 'log')
+const sidebarCollapsed = ref(false)
+function togglePanel(next: 'log' | 'leaderboard') {
+  panel.value = panel.value === next ? null : next
+}
+
+const standings = computed(() => (room.value?.seats ?? [])
+  .filter((seat) => seat.kind !== 'empty')
+  .sort((a, b) => b.wins - a.wins || a.seat - b.seat))
+
 const logBox = ref<HTMLElement | null>(null)
 watch(
-  () => log.value.length,
+  [panel, sidebarCollapsed, () => log.value.slice()],
   async () => {
     await nextTick()
     logBox.value?.scrollTo({ top: logBox.value.scrollHeight })
@@ -143,50 +154,84 @@ watch(
       <button type="button" class="link" aria-label="Tutup" @click="dismissRotateHint">✕</button>
     </p>
 
-    <section class="board">
-      <Seat class="top" v-bind="seatProps(pos.top)" :hand-count="view.hand_counts[pos.top]" />
-      <Seat class="left" v-bind="seatProps(pos.left)" :hand-count="view.hand_counts[pos.left]" />
-      <Seat class="right" v-bind="seatProps(pos.right)" :hand-count="view.hand_counts[pos.right]" />
-
-      <div class="center">
-        <DiscardPile class="d-top" :tiles="view.discards[pos.top]" :last-id="view.last_discard?.id" />
-        <DiscardPile class="d-left" :tiles="view.discards[pos.left]" :last-id="view.last_discard?.id" />
-        <div class="info">
-          <div class="hint">{{ hint }}</div>
-          <div v-if="clock" class="clock" :class="{ urgent: clock.mine && clock.seconds <= 5 }">
-            <div class="clock-bar"><span :style="{ width: clock.fraction * 100 + '%' }" /></div>
-            <span class="clock-text">{{ clock.seconds }} dtk</span>
-          </div>
-          <div v-if="view.phase === 'ClaimWindow' && view.last_discard" class="claim-tile">
-            <Tile :kind="view.last_discard.kind" highlight :size="compact ? 'sm' : 'md'" />
-          </div>
-        </div>
-        <DiscardPile class="d-right" :tiles="view.discards[pos.right]" :last-id="view.last_discard?.id" />
-        <DiscardPile class="d-bottom" :tiles="view.discards[pos.bottom]" :last-id="view.last_discard?.id" />
-      </div>
-
-      <Seat class="bottom mine" v-bind="seatProps(pos.bottom)">
-        <ActionBar class="actions" :actions="legal" :hand="view.hand" @act="game.act" />
-        <div class="hand-row">
-          <Hand
-            :hand="view.hand"
-            :drawn="view.drawn"
-            :discardable="discardable"
-            :order="handOrder"
-            :confirm-tap="touch"
-            @discard="game.discard"
-            @reorder="game.arrangeHand"
-          />
-          <button v-if="handOrder" type="button" class="sort" title="Urutkan tangan otomatis" @click="game.sortHand()">
-            Urutkan
+    <div class="table-body">
+      <aside class="sidebar" :class="{ expanded: !sidebarCollapsed && panel !== null }" aria-label="Panel permainan">
+        <div class="panel-controls">
+          <button
+            type="button"
+            class="collapse-panel"
+            :aria-label="sidebarCollapsed ? 'Buka panel kiri' : 'Lipat panel kiri'"
+            :title="sidebarCollapsed ? 'Buka panel kiri' : 'Lipat panel kiri'"
+            :aria-expanded="!sidebarCollapsed"
+            aria-controls="table-sidebar-tabs table-log table-leaderboard"
+            @click="sidebarCollapsed = !sidebarCollapsed"
+          >
+            <span aria-hidden="true">{{ sidebarCollapsed ? '»' : '«' }}</span>
           </button>
+          <div v-show="!sidebarCollapsed" id="table-sidebar-tabs" class="panel-controls">
+            <button type="button" :aria-expanded="panel === 'log'" aria-controls="table-log" @click="togglePanel('log')">
+              Riwayat
+            </button>
+            <button type="button" :aria-expanded="panel === 'leaderboard'" aria-controls="table-leaderboard" @click="togglePanel('leaderboard')">
+              Klasemen
+            </button>
+          </div>
         </div>
-      </Seat>
-    </section>
+        <div v-show="!sidebarCollapsed && panel === 'log'" id="table-log" ref="logBox" class="side-panel log" aria-label="Riwayat">
+          <p v-if="!log.length">Belum ada riwayat.</p>
+          <div v-for="(line, i) in log" :key="i">{{ line }}</div>
+        </div>
+        <section v-show="!sidebarCollapsed && panel === 'leaderboard'" id="table-leaderboard" class="side-panel" aria-label="Klasemen sesi">
+          <ul class="standings">
+            <li v-for="seat in standings" :key="seat.seat">
+              <span>{{ game.seatName(seat.seat) }}</span>
+              <strong>{{ seat.wins }} menang</strong>
+            </li>
+          </ul>
+        </section>
+      </aside>
 
-    <aside ref="logBox" class="log" aria-label="Riwayat">
-      <div v-for="(line, i) in log" :key="i">{{ line }}</div>
-    </aside>
+      <section class="board">
+        <Seat class="top" v-bind="seatProps(pos.top)" :hand-count="view.hand_counts[pos.top]" />
+        <Seat class="left" v-bind="seatProps(pos.left)" :hand-count="view.hand_counts[pos.left]" />
+        <Seat class="right" v-bind="seatProps(pos.right)" :hand-count="view.hand_counts[pos.right]" />
+
+        <div class="center">
+          <DiscardPile class="d-top" :tiles="view.discards[pos.top]" :last-id="view.last_discard?.id" />
+          <DiscardPile class="d-left" :tiles="view.discards[pos.left]" :last-id="view.last_discard?.id" />
+          <div class="info">
+            <div class="hint">{{ hint }}</div>
+            <div v-if="clock" class="clock" :class="{ urgent: clock.mine && clock.seconds <= 5 }">
+              <div class="clock-bar"><span :style="{ width: clock.fraction * 100 + '%' }" /></div>
+              <span class="clock-text">{{ clock.seconds }} dtk</span>
+            </div>
+            <div v-if="view.phase === 'ClaimWindow' && view.last_discard" class="claim-tile">
+              <Tile :kind="view.last_discard.kind" highlight :size="compact ? 'sm' : 'md'" />
+            </div>
+          </div>
+          <DiscardPile class="d-right" :tiles="view.discards[pos.right]" :last-id="view.last_discard?.id" />
+          <DiscardPile class="d-bottom" :tiles="view.discards[pos.bottom]" :last-id="view.last_discard?.id" />
+        </div>
+
+        <Seat class="bottom mine" v-bind="seatProps(pos.bottom)">
+          <ActionBar class="actions" :actions="legal" :hand="view.hand" @act="game.act" />
+          <div class="hand-row">
+            <Hand
+              :hand="view.hand"
+              :drawn="view.drawn"
+              :discardable="discardable"
+              :order="handOrder"
+              :confirm-tap="touch"
+              @discard="game.discard"
+              @reorder="game.arrangeHand"
+            />
+            <button v-if="handOrder" type="button" class="sort" title="Urutkan tangan otomatis" @click="game.sortHand()">
+              Urutkan
+            </button>
+          </div>
+        </Seat>
+      </section>
+    </div>
 
     <div v-if="error" class="toast" role="alert">{{ error }}</div>
     <div v-if="dice" class="dice-layer">
@@ -258,8 +303,16 @@ watch(
 }
 .rotate-hint span { flex: 1; }
 
+.table-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
+}
 .board {
   flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr);
   grid-template-areas:
@@ -319,15 +372,49 @@ watch(
   cursor: pointer;
 }
 
-.log {
-  max-height: 96px;
+.sidebar { flex: none; width: max-content; }
+.sidebar.expanded { width: clamp(220px, 22vw, 300px); }
+.panel-controls { display: flex; gap: 4px; }
+.panel-controls button {
+  padding: 6px 8px;
+  border: 1px solid #638874;
+  border-radius: 6px;
+  background: #204a3a;
+  color: #f1f7f3;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.panel-controls button[aria-expanded='true']:not(.collapse-panel) { background: #e5f0e9; color: #183b2d; }
+.panel-controls .collapse-panel { min-width: 32px; }
+.side-panel {
+  max-height: min(55dvh, 30rem);
   overflow-y: auto;
-  padding: 6px 10px;
+  margin-top: 4px;
+  padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.25);
+  background: #17392d;
   color: #cfe3d6;
   font-size: 13px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.log p { margin: 0; }
+.standings { list-style: none; margin: 0; padding: 0; }
+.standings li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.standings li + li { border-top: 1px solid #638874; }
+.standings strong { flex: none; }
+
+@media (max-width: 1000px), (max-height: 500px) and (orientation: landscape) {
+  .table-body { flex-direction: column; gap: 4px; }
+  .sidebar.expanded { width: max-content; }
+  .sidebar { position: relative; z-index: 7; }
+  .side-panel {
+    position: absolute;
+    inset-inline-start: 0;
+    width: min(280px, calc(100vw - 32px));
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
 }
 
 .toast {
@@ -432,7 +519,6 @@ watch(
 .compact .mine { position: relative; padding-top: 0; }
 .compact .mine :deep(.label) { display: none; }
 .compact .actions { position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 4px; z-index: 6; }
-.compact .log { max-height: 1.6em; padding: 2px 10px; font-size: 12px; }
 
 /* Landscape phone: opponents left and right, the top one above the discards. */
 .compact:not(.portrait) .board {
@@ -443,7 +529,6 @@ watch(
     'left center right'
     'bottom bottom bottom';
 }
-.compact:not(.portrait) .log { display: none; }
 .compact:not(.portrait) .claim-tile { display: none; } /* it is highlighted in the pile */
 /* Own melds and flowers sit beside the hand instead of above it. */
 .compact:not(.portrait) .mine { flex-direction: row; justify-content: center; align-items: flex-end; }
