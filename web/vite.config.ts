@@ -6,6 +6,7 @@ import vue from '@vitejs/plugin-vue'
 // host: true also serves on the LAN so friends on the same network can join
 // (Vite prints the "Network:" URL to open).
 export default defineConfig({
+  base: process.env.BASE_PATH || '/',
   plugins: [vue()],
   server: {
     host: true,
