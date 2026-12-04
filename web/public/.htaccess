@@ -1,0 +1,23 @@
+# Apache config for serving the built app from a sub-folder (htdocs/mfmf, built with npm run build:mfmf).
+# Vite copies this file into dist/. Needs mod_rewrite, mod_proxy and
+# mod_proxy_wstunnel, and AllowOverride that permits FileInfo.
+#
+# .htaccess cannot set ProxyPreserveHost, so the Go server sees Host 127.0.0.1:8080
+# and must allow the page's host explicitly, e.g.:
+#   app -origins "localhost:*,127.0.0.1:*,172.20.22.30"
+
+RewriteEngine On
+
+# WebSocket: <folder>/ws -> Go server on :8080
+RewriteCond %{HTTP:Upgrade} =websocket [NC]
+RewriteRule ^ws$ ws://127.0.0.1:8080/ws [P,L]
+
+# Health check: <folder>/healthz -> Go server
+RewriteRule ^healthz$ http://127.0.0.1:8080/healthz [P,L]
+
+<IfModule mod_headers.c>
+  # The page and service worker always revalidate, so a new build shows up at once.
+  <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
