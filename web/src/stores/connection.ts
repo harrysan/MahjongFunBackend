@@ -6,15 +6,7 @@ export type ConnectionStatus = 'idle' | 'connecting' | 'open' | 'closed'
 
 function socketURL(): string {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-<<<<<<< HEAD
-<<<<<<< HEAD
-   return `${proto}://${location.host}${import.meta.env.BASE_URL}ws`
-=======
   return `${proto}://${location.host}${import.meta.env.BASE_URL}ws`
->>>>>>> 030e22581ea502b16526fbf0d4869900653ca42e
-=======
-  return `${proto}://${location.host}/ws`
->>>>>>> 6148c2dcac283f57e8017f49876dc44e9bdadedd
 }
 
 /** The WebSocket to the server. Messages sent before the socket opens are queued. */
